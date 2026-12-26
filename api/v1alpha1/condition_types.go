@@ -29,6 +29,7 @@ const (
 	ConditionReasonStatefulSetNotReady   string = "StatefulSetNotReady"
 	ConditionReasonStatefulSetReady      string = "StatefulSetReady"
 	ConditionReasonRestoreBackup         string = "RestoreBackup"
+	ConditionReasonRestoreBackupFailed   string = "RestoreBackupFailed"
 	ConditionReasonRestorePhysicalBackup string = "RestorePhysicalBackup"
 	ConditionReasonArchiveBinlogs        string = "ArchiveBinlogs"
 	ConditionReasonArchiveBinlogsError   string = "ArchiveBinlogsError"

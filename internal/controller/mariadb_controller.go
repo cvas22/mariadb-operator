@@ -531,20 +531,28 @@ func (r *MariaDBReconciler) reconcileRestore(ctx context.Context, mdb *mariadbv1
 	}
 	if mdb.IsRestoringBackup() {
 		var existingRestore mariadbv1alpha1.Restore
-		if err := r.Get(ctx, mdb.RestoreKey(), &existingRestore); err != nil {
+		err := r.Get(ctx, mdb.RestoreKey(), &existingRestore)
+		if err == nil {
+			return ctrl.Result{}, r.patchStatus(ctx, mdb, func(status *mariadbv1alpha1.MariaDBStatus) error {
+				switch {
+				case existingRestore.IsFailed():
+					// Keep the Restore and its Job around so the failure can be inspected.
+					condition.SetRestoreBackupFailed(status, existingRestore.Name)
+				case existingRestore.IsComplete():
+					if err := r.Delete(ctx, &existingRestore); err != nil {
+						return err
+					}
+					condition.SetRestoredBackup(status)
+				default:
+					condition.SetRestoringBackup(status)
+				}
+				return nil
+			})
+		}
+		if !apierrors.IsNotFound(err) {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{}, r.patchStatus(ctx, mdb, func(status *mariadbv1alpha1.MariaDBStatus) error {
-			if existingRestore.IsComplete() {
-				if err := r.Delete(ctx, &existingRestore); err != nil {
-					return err
-				}
-				condition.SetRestoredBackup(status)
-			} else {
-				condition.SetRestoringBackup(status)
-			}
-			return nil
-		})
+		// The Restore was deleted, for instance to retry after a failure. Create it again.
 	}
 
 	healthy, err := health.IsStatefulSetHealthy(
